@@ -1,0 +1,92 @@
+# COMBO (Yu et al. 2021) on the shared datasets, OfflineRL-Kit implementation (train_combo.py).
+defaults:
+  - dataset: default
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  run:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/combo/${rand_id:}_${hydra:runtime.choices.env}_k${model.history}_${dataset.n_episodes}_${dataset.T}_a${dataset.action_scale}_h${combo.rollout_length}_w${combo.cql_weight}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/combo/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null
+# Refuse to start on CPU when CUDA is expected; set true for CPU smoke tests.
+allow_cpu: false
+
+model:
+  # Observation window k of the policy AND the dynamics model (conf/offline.yaml's convention).
+  history: 1
+
+# Gradient steps (1M = the COMBO paper's 1000 epochs x 1000 steps, run_combo.py's default).
+n_steps: 1000000
+
+# OfflineRL-Kit run_combo.py defaults: actor/critic MLPs (one layer more than MOPO's), learning
+# rates, automatic entropy coefficient.
+sac:
+  hidden_dims: [256, 256, 256]
+  actor_lr: 1.0e-4
+  critic_lr: 3.0e-4
+  gamma: 0.99
+  tau: 0.005
+  alpha: 0.2 # used only if auto_alpha is false
+  auto_alpha: true
+  alpha_lr: 1.0e-4
+  batch_size: 256
+
+# The probabilistic ensemble, identical to conf/mopo.yaml (run_combo.py and run_mopo.py share
+# these defaults). Trained once, until max_epochs_since_update epochs bring no 1% holdout
+# improvement (max_epochs null = no cap).
+ensemble:
+  hidden_dims: [200, 200, 200, 200]
+  n_ensemble: 7
+  n_elites: 5
+  lr: 1.0e-3
+  weight_decay: [2.5e-5, 5.0e-5, 7.5e-5, 7.5e-5, 1.0e-4]
+  max_epochs: null
+  max_epochs_since_update: 5
+
+combo:
+  rollout_length: 5 # h, the branched-rollout horizon (reference default 5; the paper's values are 1 and 5)
+  cql_weight: 5.0 # beta, weight of the conservative (CQL) term (reference default 5.0; the paper's grid is {0.5, 1, 5})
+  # CQL's logsumexp temperature and its backup variants, as the reference script sets them:
+  # deterministic target, no max-Q backup, no Lagrange dual on the conservative weight (the
+  # threshold and its lr are then unused).
+  temperature: 1.0
+  max_q_backup: false
+  deterministic_backup: true
+  with_lagrange: false
+  lagrange_threshold: 10.0
+  cql_alpha_lr: 3.0e-4
+  num_repeat_actions: 10 # actions sampled per state for the logsumexp of the conservative term
+  # rollouts follow the current policy (not uniform actions); the conservative term's state
+  # distribution mixes dataset and model states ("mix"; "model" = model states only)
+  uniform_rollout: false
+  rho_s: mix
+  # cosine annealing of the actor's learning rate over the run, stepped once per 1000-step
+  # epoch (run_combo.py); false = constant lr like MOPO
+  actor_lr_cosine: true
+  # rollouts every 1000 gradient steps from 50k dataset states; the model buffer keeps 5 epochs
+  # of them; 50% of every batch is real data (reference defaults)
+  rollout_every: 1000
+  rollout_batch_size: 50000
+  model_retain_epochs: 5
+  real_ratio: 0.5
+  # done = the dataset's terminals (the anchor frame at the goal); false = never done
+  dataset_terminals: true
+  # The box the policy acts in, as a fraction of the env's [-1, 1]: policy and ensemble train on
+  # actions divided by it, the env receives the policy's action times it. 1.0 = the full box;
+  # interferobot runs pass 0.05, the bound of every method there.
+  action_bound: 1.0
+  # Reward preprocessing: false = raw level reward, "standard" = z-scored over the dataset.
+  reward_norm: false
+
+eval:
+  every: 10000 # gradient steps between curve evaluations
+  episodes: 10
+  steps: 30
+  final_episodes: 100 # seeded final protocol (train_offline.evaluate)
+
+logging:
+  run_name: combo

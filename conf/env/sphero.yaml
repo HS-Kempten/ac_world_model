@@ -1,0 +1,35 @@
+# @package _global_
+# Simulated Sphero bolt (SAPIEN): push a ball to a goal, observed as a 150x200 RGB frame with
+# the goal disc rendered in. Reward -|ball - goal| / 250 plus +1.0 inside the 15 px goal radius
+# (-0.1 if the ball is not detectable); info["metric"] = the distance in px.
+env:
+  _target_: positioning_wms.envs.sphero.AbsoluteBoltEnv
+
+# vanilla WM: soft-argmax keypoints, not the conv AE (the AE latent does not encode the ball
+# position). Ignored by train_ac_wm.
+world_model:
+  latent_dim: 32
+  image_encoder: keypoint
+
+# false = plain random episodes; the paper's cells use dataset.anchor_start=true
+# (AbsoluteBoltEnv.move_to_optimum teleports the ball onto a fresh goal). For train_ac_wm pass
+# train.goal_tol=1.0: the at-goal flag is exp(O) < goal_tol on the env's objective, and 1.0 is
+# exactly the goal-radius boundary. It cannot be set here (ac_wm.yaml's _self_ comes last).
+dataset:
+  anchor_start: false
+
+# vanilla WM online-loop budgets (every epoch runs the conv encoder over all frames)
+train:
+  n_iters: 8
+  episodes_per_iter: 20
+  epochs_per_iter: 20
+  max_steps: 10 # collection episode length = the offline dataset's T (the env truncates at 30)
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+eval:
+  every: 1
+  episodes: 10
+  steps: 30 # the horizon train_ac_wm's protocol rolls; long enough to expose arriving-and-rolling-away
+  final_episodes: 20
+  final_steps: [30]

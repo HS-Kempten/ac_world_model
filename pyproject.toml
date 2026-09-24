@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]  # SPDX `license` / `license-files` (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "positioning_wms"
+version = "0.1.0"
+description = "Supplementary code for the ICLR submission 'Action-coordinate world models for precise control from offline data'"
+readme = "README.md"
+# MIT for this repository's code and the vendored TD-MPC2 / OfflineRL-Kit / gym_interf parts,
+# Apache-2.0 for the vendored MAPLE code (positioning_wms/baselines/maple).
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "positioning_wms/baselines/*/LICENSE"]
+# 3.12 only: the sapien (bolt simulator) and cheetah-accelerator wheels are pinned to it.
+requires-python = ">=3.12, <3.13"
+dependencies = [
+    # torch is listed explicitly so the [tool.uv.sources] index pin below applies -- uv
+    # honours sources for direct dependencies only.
+    "torch>=2.13.0",
+    "torchvision>=0.22.1",
+    "hydra-core>=1.3.2",
+    "numpy>=2.2",
+    "scipy",
+    "h5py",
+    "tqdm",
+    "pillow",
+    "wandb>=0.19.8",
+    "opencv-python-headless>=4.12.0.88",
+    "gymnasium>=1.2.1",
+    # offline-RL baselines (IQL, TD3+BC, CQL, BC)
+    "d3rlpy>=2.8.1",
+    # environments
+    "cheetah-accelerator>=0.8.0", # beam alignment
+    "optiland",                   # lens alignment
+    "causalchamber>=0.2.0",       # light tunnel (remote lab)
+    "rlive-common",               # sphero bolt: simulator and hardware client
+    "rlive-env",
+    "rlive-sim[sapien]",
+]
+
+[project.optional-dependencies]
+dev = ["ruff"]
+
+[tool.uv]
+# d3rlpy pins gymnasium==1.0.0; the rlive packages need >=1.2.1 and work with it.
+override-dependencies = ["gymnasium>=1.2.1"]
+
+# PyPI's torch wheels are built against CUDA 13 and need a recent NVIDIA driver; the cu129
+# index carries the same torch versions for CUDA 12.9 drivers. Remove the pin (or change the
+# index) to match your driver.
+[[tool.uv.index]]
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu129", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu129", marker = "sys_platform == 'linux'" }]
+# The bolt simulator (SAPIEN) and the client of the hardware server are the rlive packages,
+# pinned to one commit of their public repository.
+rlive-common = { git = "https://github.com/neribia/ReLOOP_RLive.git", rev = "f49ee645c22adde18de72efafc12f64c23ae754c", subdirectory = "packages/rlive-common" }
+rlive-env = { git = "https://github.com/neribia/ReLOOP_RLive.git", rev = "f49ee645c22adde18de72efafc12f64c23ae754c", subdirectory = "packages/rlive-env" }
+rlive-sim = { git = "https://github.com/neribia/ReLOOP_RLive.git", rev = "f49ee645c22adde18de72efafc12f64c23ae754c", subdirectory = "packages/rlive-sim" }
+
+[tool.setuptools.packages.find]
+include = ["positioning_wms*"]
+
+[tool.setuptools.package-data]
+positioning_wms = ["data/ref_patterns/*.png", "baselines/*/LICENSE", "baselines/*/PATCHES.md"]
+
+[tool.ruff]
+line-length = 120
+# Vendored third-party baselines keep their upstream formatting (their PATCHES.md list every change).
+extend-exclude = ["positioning_wms/baselines/offlinerlkit", "positioning_wms/baselines/tdmpc2"]
+
+[tool.ruff.lint]
+select = ["E", "F", "Q"]
+ignore = ["Q000", "E225", "E226"]
+
+[tool.ruff.format]
+quote-style = "preserve"

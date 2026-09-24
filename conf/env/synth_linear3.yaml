@@ -1,0 +1,12 @@
+# @package _global_
+# The canonical system in three dimensions, three actuators, single-point target: the true
+# rank is 3, so a swept latent width can only be too small. Its partner in the rank sweep
+# is env=synth_ramp, whose true rank is 1 and where the same sweep is too large.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: linear
+  observation: lift
+  reward: quad
+  dim: 3
+  max_steps: 30

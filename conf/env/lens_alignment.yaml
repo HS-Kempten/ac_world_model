@@ -1,0 +1,30 @@
+# @package _global_
+# Optiland lens alignment (Cooke triplet with per-episode lens defects), observed as
+# [pose(3)/limits, mtf(18)]: the MTF at 9 field points x tangential/sagittal. Reward = MTF sum;
+# info["metric"] = 18 - mtf_sum. ~0.16 s per step, hence the small budgets below.
+#
+# Use with dataset=lens_alignment and, for train_ac_wm, train.at_goal_source=terminals (the metric
+# is an absolute MTF gap whose size is set by the episode's defects, so no fixed goal_tol means
+# "at the optimum"). The MTF is nearly even in defocus, so the encoder needs history (k >= 3)
+# unless B is pinned.
+env:
+  _target_: positioning_wms.envs.lens_alignment.OptilandEnv
+  observation_mode: features
+  randomize_start: true
+  max_steps: 50
+
+dataset:
+  anchor_start: true # OptilandEnv.move_to_optimum() teleports to the episode's r_optimal
+
+# vanilla WM budgets
+train:
+  n_iters: 6
+  episodes_per_iter: 8
+  max_steps: 50
+
+eval:
+  every: 2
+  episodes: 5
+  steps: 50
+  final_episodes: 10
+  final_steps: [50]

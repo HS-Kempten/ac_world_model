@@ -1,0 +1,17 @@
+# @package _global_
+# As env=synth_linear2, but the lift reads the SQUARED coordinates of the target-relative
+# position, so the sign of every coordinate is lost. This is the symmetry of the paper's
+# "why k = 1 does not suffice" example: no horizon below 3 realizes any action-coordinate
+# family, whatever the gain. Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: linear
+  # A general invertible gain, not a rotation: a rotation of the plane is fixed by its
+  # action on one vector, so a window holding one action already reveals it and the horizon
+  # at which the pinned family becomes realizable drops from d+1 to 2. Example ex:fitb, which
+  # this system instantiates, assumes the general case.
+  gain: general
+  observation: even
+  reward: quad
+  dim: 2
+  max_steps: 30

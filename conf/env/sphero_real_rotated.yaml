@@ -1,0 +1,35 @@
+# @package _global_
+# The physical bolt with a fixed-per-episode, unobserved action frame: the hardware twin of
+# env=sphero_rotated. random_orientation=true rotates every action by an angle psi drawn once per
+# reset. Everything else as in env=sphero_real (see that file for the goal_tol and attach notes).
+# Datasets carry the "_rot" key.
+env:
+  _target_: positioning_wms.envs.sphero_real.AbsoluteRealBoltEnv
+  random_orientation: true
+  speed_factor: 0.1 # px per unit action, measured on the bench; see sphero_real.yaml
+  goal_box: null
+  attach: true
+
+world_model:
+  latent_dim: 32
+  image_encoder: keypoint
+
+dataset:
+  anchor_start: true
+  checkpoint_every: 1
+  action_scale: 1.0
+
+train:
+  n_iters: 2
+  episodes_per_iter: 10
+  epochs_per_iter: 20
+  max_steps: 10
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+eval:
+  every: 1
+  episodes: 5
+  steps: 30
+  final_episodes: 10
+  final_steps: [30]

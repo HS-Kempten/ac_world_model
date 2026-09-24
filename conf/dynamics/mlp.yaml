@@ -1,0 +1,8 @@
+# @package _global_
+# Flat MLP over the whole flattened (state, action) window. Cheap default; the
+# input grows linearly with world_model.look_back.
+dynamics:
+  _target_: positioning_wms.world_model.MLPDynamics
+  hidden_dim1: 64
+  hidden_dim2: 32
+  predict_delta: false # true -> predict the residual z_{t+1} = z_t + delta

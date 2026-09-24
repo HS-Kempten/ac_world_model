@@ -1,0 +1,31 @@
+# @package _global_
+# Offline dataset: random walks, anchored at the optimum when anchor_start=true (the episode
+# starts at the target, walks outward and is stored reversed). Env-agnostic: the env is
+# composed separately (env=...). Files are collected once into
+# $WORKING_DIR/positioning_wms/datasets and reused; smaller n_episodes are served as nested
+# subsets of a larger stored file.
+dataset:
+  _target_: positioning_wms.data.OfflineDataset
+  n_episodes: 1500
+  T: 10
+  seed: 0
+  look_back: 4
+  action_scale: 0.3 # step size of the walk, as a fraction of the action box
+  # needs env.move_to_optimum(); envs without a teleport (bolt) set false in their group
+  anchor_start: true
+  # Exploration walk. drift=0 is a plain random walk; drift>0 spends that fraction of each
+  # action on a direction held for `segment` steps (reaches the far end of long travel ranges).
+  drift: 0.0
+  segment: 5
+  # Collection processes; the data depends on `seed`, not on the worker count.
+  n_workers: 1
+  # Mix regimes: that fraction of the episodes from the ANCHORED file of this cell and the rest
+  # from the RANDOM one (both must exist; anchor_start is then ignored). null = single regime.
+  mix_anchored: null
+  # Pool several seeds' files into one dataset: n_episodes is then the total. null = single seed.
+  pool_seeds: null
+  # Write the collected episodes to disk every N episodes (0 = off); for slow hardware envs.
+  checkpoint_every: 0
+  # Substitute the level -O(x) from infos/objective for the step rewards. null = automatic
+  # whenever the channel exists; false disables.
+  level_rewards: null

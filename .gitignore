@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ruff_cache/
+outputs/
+multirun/
+wandb/
+*.h5
+*.npz
+*.pt
+*.log

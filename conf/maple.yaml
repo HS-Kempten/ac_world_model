@@ -1,0 +1,85 @@
+# MAPLE (Chen et al. 2021) on the shared datasets, polixir/OfflineRL implementation (train_maple.py).
+defaults:
+  - dataset: default
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  run:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/maple/${rand_id:}_${hydra:runtime.choices.env}_${dataset.n_episodes}_${dataset.T}_a${dataset.action_scale}_h${maple.horizon}_l${maple.penalty_coef}_g${maple.discount}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/maple/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null
+# Refuse to start on CPU when CUDA is expected; set true for CPU smoke tests.
+allow_cpu: false
+
+# Gradient steps of the policy/critic (1M = upstream's 1000 outer x 1000 inner iterations).
+# Must be a multiple of maple.in_train_epoch.
+n_steps: 1000000
+
+# polixir/OfflineRL config/algo/maple_config_new.py, verbatim names and values except where
+# marked "ours". MAPLE has no observation window: the policy and the critic each read the whole
+# episode history through their own GRU over (observation, previous action); the dataset
+# episodes are cut into segments of `horizon` steps whose initial GRU states are recomputed
+# from the full episodes every 4th outer iteration.
+maple:
+  # the probabilistic ensemble (OfflineRL-Kit's EnsembleDynamicsModel): 20 members, the 14 best
+  # on a holdout of min(0.2 N, 1000) rows are the elites; early stop after
+  # max_epochs_since_update epochs without a 1% holdout improvement (transition_max_epochs
+  # null = no cap)
+  transition_init_num: 20
+  transition_select_num: 14
+  val_ratio: 0.2
+  max_epochs_since_update: 5
+  transition_max_epochs: null
+  transition_batch_size: 256
+  transition_lr: 1.0e-3
+  logvar_loss_coef: 0.01
+  dynamics_hidden_dims: [200, 200, 200, 200]
+  dynamics_weight_decay: [2.5e-5, 5.0e-5, 7.5e-5, 7.5e-5, 1.0e-4]
+  # no clipping of the model's next state / reward to the data range, no observation
+  # normalisation, the ensemble's input scaler on (upstream defaults)
+  trainsition_clip: false # (sic, upstream's spelling)
+  normalize_obs: false
+  transition_scaler: true
+  lstm_hidden_unit: 128 # the context extractor: one GRU for the policy and one for the critic
+  # model rollouts: every outer iteration, `rollout_batch_size` branches of `horizon` steps from
+  # dataset states (with their GRU states), reward penalised by penalty_coef * the max over all
+  # members of the std norm (MOPO's aleatoric penalty); the model pool keeps 250k branches
+  horizon: 10
+  penalty_coef: 0.25
+  penalty_clip: 20 # only lowers the reward floor of the Q-target clamp (rew_min - clip * coef)
+  uncertainty_mode: aleatoric
+  rollout_batch_size: 50000
+  model_pool_size: 250000
+  # SAC on segment batches: 256 segments per step, 5% of them from the dataset
+  in_train_epoch: 1000
+  train_batch_size: 256
+  real_data_ratio: 0.05
+  actor_lr: 3.0e-4
+  critic_lr: 3.0e-4
+  discount: 0.99
+  soft_target_tau: 5.0e-3
+  learnable_alpha: true
+  alpha_lr: 1.0e-4
+  alpha: 0.2 # used only if learnable_alpha is false
+  target_entropy: null # null = -|A|
+  data_collection_per_epoch: 50000 # read by upstream's constructor, unused by MAPLE
+  # ours: the box MAPLE acts in, as a fraction of the env's [-1, 1]: policy and ensemble see
+  # actions / action_bound, the env gets action * action_bound. 1.0 = the full box;
+  # interferobot runs pass 0.05, the bound of every method there.
+  action_bound: 1.0
+  # ours: done = the dataset's terminals (as MOPO/COMBO); false = never done
+  dataset_terminals: true
+
+# `every` must be a multiple of maple.in_train_epoch.
+eval:
+  every: 10000 # gradient steps between curve evaluations
+  episodes: 10
+  steps: 30
+  final_episodes: 100 # seeded final protocol (train_offline.evaluate)
+
+logging:
+  run_name: maple

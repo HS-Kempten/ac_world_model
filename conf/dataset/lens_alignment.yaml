@@ -1,0 +1,17 @@
+# @package _global_
+# Anchored walks on optiland's MTF observation. One step moves the sensor 5% of its travel
+# range, so the walk drifts (drift=0.7, direction held for 5 steps) at full step size to reach
+# the far end of the range; T=60 so an episode spans the travel range. Collection is parallel
+# (the anchor is an r_optimal search of ~28 s); the data depends on `seed` alone.
+dataset:
+  _target_: positioning_wms.data.OfflineDataset
+  n_episodes: 1000
+  T: 60
+  seed: 0
+  look_back: 4
+  action_scale: 1.0
+  anchor_start: true
+  drift: 0.7
+  segment: 5
+  n_workers: 20
+  level_rewards: null

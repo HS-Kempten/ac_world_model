@@ -1,0 +1,15 @@
+# @package _global_
+# Two tools on one carriage, each riding its own ramp. The reward asks both for a clearance
+# the episode's context sets, so the target set is a curve in three dimensions -- a
+# 1-manifold, where env=synth_ramp gives a 2-manifold -- and the action-coordinate system
+# anchored at it has rank 2 with gain alpha*[e_2; e_3]. The latent width is the sweep axis;
+# 2 is the true rank, so 1 is too narrow and 3 too wide.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: ramp2
+  observation: lift
+  reward: clearance
+  max_steps: 60
+model:
+  z_dim: 2

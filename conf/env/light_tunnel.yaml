@@ -1,0 +1,27 @@
+# @package _global_
+# Camera and polarizer tuning on the REAL Light Tunnel Mk2 of the Causal Chambers remote lab.
+# Needs CAUSALCHAMBER_ID / CAUSALCHAMBER_USER / CAUSALCHAMBER_PW. Every step is a physical measurement (~1.1 s), a
+# reset ~13 s (it calibrates the episode's exposure optimum). Only one Remote Lab session may
+# exist at a time: dataset=light_tunnel pins n_workers=1 and no two runs may overlap.
+env:
+  _target_: positioning_wms.envs.light_tunnel.LightTunnelFocusEnv
+  goal_threshold: null # never terminate early
+  cache: false # genuine re-measurements, so drift shows in the curves
+  max_episode_steps: 60 # long enough that eval never truncates; the trainers set max_steps
+
+dataset:
+  anchor_start: true
+
+# Chamber-time budgets. This block reaches train_vanilla_wm only (its _self_ comes first);
+# train_ac_wm takes the same values on the command line: eval.episodes=12 eval.steps=40
+# eval.n_probe=10 eval.final_episodes=12 -- see the README.
+eval:
+  episodes: 12
+  steps: 40
+  n_probe: 10
+  a_scale: 1.0
+  final_episodes: 12
+
+train:
+  offline: true # an online loop would hold the chamber for the whole of training
+  offline_epochs: 400

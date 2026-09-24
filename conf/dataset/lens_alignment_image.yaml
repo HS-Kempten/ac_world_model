@@ -1,0 +1,16 @@
+# @package _global_
+# Anchored walks on optiland's rendered image: the same walk as dataset=lens_alignment, fewer and
+# shorter episodes because every frame is a GPU image simulation (~1.8 s), and two workers
+# (one per GPU; oversubscribing a device is slower).
+dataset:
+  _target_: positioning_wms.data.OfflineDataset
+  n_episodes: 400
+  T: 40
+  seed: 0
+  look_back: 4
+  action_scale: 1.0
+  anchor_start: true
+  drift: 0.7
+  segment: 5
+  n_workers: 2
+  level_rewards: null

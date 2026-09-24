@@ -1,0 +1,74 @@
+# MOPO (Yu et al. 2020) on the shared datasets, OfflineRL-Kit implementation (train_mopo.py).
+defaults:
+  - dataset: default
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  run:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/mopo/${rand_id:}_${hydra:runtime.choices.env}_k${model.history}_${dataset.n_episodes}_${dataset.T}_a${dataset.action_scale}_h${mopo.rollout_length}_l${mopo.penalty_coef}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/mopo/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null
+# Refuse to start on CPU when CUDA is expected; set true for CPU smoke tests.
+allow_cpu: false
+
+model:
+  # Observation window k of the policy AND the dynamics model (conf/offline.yaml's convention).
+  history: 1
+
+# SAC gradient steps, the budget axis of an offline method (1M = the MOPO paper's budget).
+n_steps: 1000000
+
+# OfflineRL-Kit run_mopo.py defaults: actor/critic MLPs, learning rates, automatic entropy coefficient.
+sac:
+  hidden_dims: [256, 256]
+  actor_lr: 1.0e-4
+  critic_lr: 3.0e-4
+  gamma: 0.99
+  tau: 0.005
+  alpha: 0.2 # used only if auto_alpha is false
+  auto_alpha: true
+  alpha_lr: 1.0e-4
+  batch_size: 256
+
+# OfflineRL-Kit defaults for the probabilistic ensemble (the MOPO paper's sizes). Trained once,
+# until max_epochs_since_update epochs bring no 1% holdout improvement (max_epochs null = no cap).
+ensemble:
+  hidden_dims: [200, 200, 200, 200]
+  n_ensemble: 7
+  n_elites: 5
+  lr: 1.0e-3
+  weight_decay: [2.5e-5, 5.0e-5, 7.5e-5, 7.5e-5, 1.0e-4]
+  max_epochs: null
+  max_epochs_since_update: 5
+
+mopo:
+  rollout_length: 1 # h, the branched-rollout horizon (reference default 1; the paper tunes {1, 5})
+  penalty_coef: 2.5 # lambda on max_i ||sigma_i|| (reference default 2.5; the paper tunes {1, 5}); 0 = no penalty
+  uncertainty_mode: aleatoric # aleatoric | pairwise-diff | ensemble_std
+  # rollouts every 1000 gradient steps from 50k dataset states; the model buffer keeps 5 epochs
+  # of them; 5% of every SAC batch is real data (reference defaults)
+  rollout_every: 1000
+  rollout_batch_size: 50000
+  model_retain_epochs: 5
+  real_ratio: 0.05
+  # done = the dataset's terminals (the anchor frame at the goal); false = never done
+  dataset_terminals: true
+  # The box the policy acts in, as a fraction of the env's [-1, 1]: policy and ensemble train on
+  # actions divided by it, the env receives the policy's action times it. 1.0 = the full box;
+  # interferobot runs pass 0.05, the bound of every method there.
+  action_bound: 1.0
+  # Reward preprocessing: false = raw level reward, "standard" = z-scored over the dataset.
+  reward_norm: false
+
+eval:
+  every: 10000 # gradient steps between curve evaluations
+  episodes: 10
+  steps: 30
+  final_episodes: 100 # seeded final protocol (train_offline.evaluate)
+
+logging:
+  run_name: mopo

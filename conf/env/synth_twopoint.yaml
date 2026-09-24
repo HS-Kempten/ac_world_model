@@ -1,0 +1,14 @@
+# @package _global_
+# env=synth_linear2 with the reward -min_i ||s - p_i||^2 for two points a distance
+# env.gap apart: the target set is two isolated points, which no separating
+# action-coordinate system can be anchored at, since the null orbits of a box action set
+# are connected. An anchored collection teleports to one of the two, drawn per episode.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: linear
+  observation: lift
+  reward: twopoint
+  gap: 1.0
+  dim: 2
+  max_steps: 30

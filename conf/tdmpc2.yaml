@@ -1,0 +1,81 @@
+# TD-MPC2 (Hansen et al. 2024), online, official implementation vendored (train_tdmpc2.py).
+defaults:
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  run:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/tdmpc2/${now:%Y-%m-%d}_${now:%H-%M-%S}_${logging.run_name}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/tdmpc2/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null
+# Refuse to start on CPU when CUDA is expected (the 5M model needs ~0.7 s per env step on CPU).
+allow_cpu: false
+
+# Real env transitions, the x-axis of the sample-efficiency comparison. The curve is logged
+# every eval.every transitions, so any smaller budget can be read off.
+total_timesteps: 300000
+
+train:
+  max_steps: 55 # env truncation during training = upstream episode_length
+
+model:
+  # Observation window k stacked outside the agent (conf/offline.yaml's layout); 1 = memoryless.
+  history: 1
+
+# The official TD-MPC2 config.yaml, single-task state defaults, with model_size fixed to the
+# paper's 5M default. Deviations: compile false; seed_steps null = upstream's
+# max(1000, 5 * episode_length). Logging-, rgb- and multitask-only keys are dropped.
+tdmpc2:
+  model_size: 5 # null keeps the explicit dims below
+  batch_size: 256
+  reward_coef: 0.1
+  value_coef: 0.1
+  termination_coef: 1
+  consistency_coef: 20
+  rho: 0.5
+  lr: 3.0e-4
+  enc_lr_scale: 0.3
+  grad_clip_norm: 20
+  tau: 0.01
+  discount_denom: 5 # discount = clip((L/5 - 1)/(L/5), min, max) = 0.95 at L=55
+  discount_min: 0.95
+  discount_max: 0.995
+  buffer_size: 1000000
+  episodic: false # the envs never terminate; no termination head
+  mpc: true
+  iterations: 6
+  num_samples: 512
+  num_elites: 64
+  num_pi_trajs: 24
+  horizon: 3
+  min_std: 0.05
+  max_std: 2
+  temperature: 0.5
+  log_std_min: -10
+  log_std_max: 2
+  entropy_coef: 1.0e-4
+  num_bins: 101
+  vmin: -10
+  vmax: 10
+  num_enc_layers: 2
+  enc_dim: 256
+  mlp_dim: 512
+  latent_dim: 512
+  num_q: 5
+  dropout: 0.01
+  simnorm_dim: 8
+  compile: false
+  seed_steps: null
+
+# Evaluation episodes are excluded from the transition count.
+eval:
+  every: 10000
+  episodes: 10
+  steps: 55
+  final_episodes: 50
+
+logging:
+  run_name: tdmpc2

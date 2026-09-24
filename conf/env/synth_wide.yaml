@@ -1,0 +1,23 @@
+# @package _global_
+# Two degrees of freedom driven by five actuators: the gain is 2 x 5, its rows geometric,
+# which is the shape of the paper's counterexample to the time-optimality of the closed-form
+# policy carried to five actuators. The latent width is the number of degrees of freedom,
+# not the number of actuators.
+#
+# The reset is deliberately far out. A per-step penalty of the closed form is a step count,
+# so it is invisible in an episode that converges in two steps and plain in one that needs
+# five; the reward basin widens with the reset spread, so the reward axis keeps its range.
+# The collection walk has to reach that far too, which is what the dataset overrides below
+# are for -- pass them on the command line, this group cannot set them (conf/ac_wm.yaml
+# lists _self_ last):
+#   dataset.T=30 dataset.action_scale=1.0 dataset.drift=0.8 dataset.segment=10
+# Otherwise as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: wide
+  observation: lift
+  reward: quad
+  start_spread: 3.0
+  max_steps: 30
+model:
+  z_dim: 2

@@ -1,0 +1,13 @@
+# @package _global_
+# s' = s + Rot(lam * s_1) V_W a: fully actuated, driftless and smooth for every lam, equal
+# to env=synth_linear2 at lam = 0, and for lam != 0 admitting no action-coordinate system
+# of any rank (the mixed partials of B J^{-1} disagree). lam is the sweep axis and is set
+# on the command line, env.lam=...; it is part of the dataset identity.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: rotdrift
+  observation: lift
+  reward: quad
+  lam: 0.0
+  max_steps: 30

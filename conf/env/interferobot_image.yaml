@@ -1,0 +1,14 @@
+# @package _global_
+# Mach-Zehnder interferometer alignment observed as the (n_frames, 64, 64) interference-image
+# stack of the piezo scan instead of the state vector. Same task as env=interferobot; only the
+# observation changes. Use with dataset=interferobot and, for train_ac_wm,
+# train.at_goal_source=terminals and model.image_encoder=sharpness (a spectral front end
+# discards the fringe phase and orientation the alignment signal lives in).
+env:
+  _target_: positioning_wms.envs.interferobot.InterferobotEnv
+  reward: visib_log # identical to env=interferobot
+  observation_mode: image
+  randomize_start: true
+  start_spread: 0.1
+  randomize_calibration: true
+  max_steps: 55 # overwritten per phase by train.max_steps / eval.steps

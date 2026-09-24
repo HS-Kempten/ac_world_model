@@ -1,0 +1,21 @@
+# @package _global_
+# Mach-Zehnder interferometer alignment (Makarenko et al. 2021), observed as the state vector
+# [handles(n), offset(2), tilt(2), radius_ratio, wavefront_phase, visibility]. There is no target
+# vector to match; the objective is the fringe visibility.
+#
+# Use with dataset=interferobot (the default action_scale is far too large for the mirror axes)
+# and, for train_ac_wm, train.at_goal_source=terminals (the objective log(1-V) - V has no
+# env-independent scale to threshold; the collector's anchor frame is the at-goal flag).
+env:
+  _target_: positioning_wms.envs.interferobot.InterferobotEnv
+  # V - log(1-V), Eq. 4 of Makarenko et al. 2021: rewards precise final alignment strongly.
+  reward: visib_log
+  observation_mode: state
+  randomize_start: true
+  # Half-width of the random start around r_optimal, as a fraction of the handle range (the
+  # full-box start puts 92% of episodes on the flat zero-visibility plateau).
+  start_spread: 0.1
+  # Per-episode calibration W (telescope scale, mirror/lens actuator gains), hidden from the
+  # observation.
+  randomize_calibration: true
+  max_steps: 55 # overwritten per phase by train.max_steps / eval.steps

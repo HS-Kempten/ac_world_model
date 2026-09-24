@@ -1,0 +1,35 @@
+# @package _global_
+# As env=synth_linear2, but the observation is the target-relative position itself,
+# $O(s,W) = s - s_W + \eta$, instead of its noised nonlinear lift. Same system, same
+# horizons: what one frame determines is the offset and not the gain, so this is still
+# Example ex:fitb with $k_{\mathrm{fit}} = 1$ and $k_{\mathrm{pin}} = d + 1 = 3$.
+#
+# It exists because the window sweep on the lift measured the optimisation budget as much as
+# the window (at eight times the epochs the pinned series was neither
+# converged nor monotone, because the encoder had to invert the tanh lift *and* identify the
+# gain in one fit). Reading the chart directly leaves only the second of the two, which is
+# the quantity the sweep is about. Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: linear
+  # A general invertible gain, not a rotation: a rotation of the plane is fixed by its
+  # action on one vector, so a window holding one action already reveals it and the horizon
+  # at which the pinned family becomes realizable drops from d+1 to 2. Example ex:fitb, which
+  # this system instantiates, assumes the general case.
+  gain: general
+  observation: direct
+  reward: quad
+  dim: 2
+  cond: 1.0
+  # Noiseless, unlike every other system here, and the reason is the experiment this env
+  # exists for. With a pinned gain the encoder has to read $A_W$ off the $k-1$ displacements
+  # in its window, so at the minimal window it divides one noisy displacement by another.
+  # Measured by the plug-in estimator, which is what the encoder is asked to approximate: at
+  # the default $\sigma_o = 0.02$ the *best* latent recoverable from a $k=3$ window is off by
+  # a median of 70% (k=4: 46%, k=7: 28%), because a step of the collection walk moves the
+  # position by ~0.1 and the noise on it is 0.02. No horizon is visible through that -- the
+  # panel would show the signal-to-noise ratio of a difference quotient. At $\sigma_o=0$ the
+  # window determines the gain exactly at $k = d+1$ and not before, which is the statement
+  # under test, and it is also the observation the paper writes, $O(s,W) = s - s_W$.
+  obs_noise: 0.0
+  max_steps: 30

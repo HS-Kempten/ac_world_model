@@ -1,0 +1,15 @@
+# @package _global_
+# Anchored walks on the interferometer. action_scale is 0.05, not the default 0.3: the mirror
+# axes are so sensitive that a 0.3 step leaves the visibility basin in one move.
+dataset:
+  _target_: positioning_wms.data.OfflineDataset
+  n_episodes: 1500
+  T: 20
+  seed: 0
+  look_back: 4
+  action_scale: 0.05
+  anchor_start: true
+  drift: 0.0
+  segment: 5
+  n_workers: 1
+  level_rewards: null

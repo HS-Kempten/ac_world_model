@@ -1,0 +1,31 @@
+# @package _global_
+# env=sphero with a fixed-per-episode, unobserved action frame: every action is rotated by an
+# angle psi drawn once per reset and held for the episode (a real Sphero calibrates its heading
+# at start and keeps it). Observation, reward, goal radius and episode length are identical to
+# env=sphero; only B_W now varies ACROSS episodes. Datasets carry the "_rot" key.
+env:
+  _target_: positioning_wms.envs.sphero.AbsoluteBoltEnv
+  random_orientation: true
+
+world_model:
+  latent_dim: 32
+  image_encoder: keypoint # see sphero.yaml; ignored by train_ac_wm
+
+dataset:
+  anchor_start: false
+
+# vanilla WM online-loop budgets, identical to env=sphero
+train:
+  n_iters: 8
+  episodes_per_iter: 20
+  epochs_per_iter: 20
+  max_steps: 10
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+eval:
+  every: 1
+  episodes: 10
+  steps: 30
+  final_episodes: 20
+  final_steps: [30]

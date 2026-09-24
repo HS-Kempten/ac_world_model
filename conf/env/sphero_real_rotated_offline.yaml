@@ -1,0 +1,41 @@
+# @package _global_
+# env=sphero_real_rotated, trainable with the bench switched off: identical in everything the
+# TRAINING sees (same stored dataset, model and tolerances), but the env object is the SIMULATED
+# bolt carrying the recorded hardware env's dataset_key instead of the HTTP client.
+#
+# The closed-loop evaluation at the end of a run is then against SAPIEN's ball, i.e. a
+# sim-to-real transfer measurement, and must not be quoted as the hardware result. Pass
+# eval.episodes=0 to skip it. train.goal_tol=1.0 on the CLI, as for the hardware envs.
+env:
+  _target_: positioning_wms.envs.sphero_standin.StandInBoltEnv
+  # the two halves of the recorded store identity: <env_name>_<dataset_key>
+  env_name: AbsoluteRealBoltEnv
+  dataset_key: real_rot_v0.1_d1
+  random_orientation: true
+  # Simulator gain that moves the ball as far per unit action as the hardware did (the two
+  # sides work at different resolutions, so the hardware's value cannot be reused).
+  speed_factor: 0.067
+
+world_model:
+  latent_dim: 32
+  image_encoder: keypoint
+
+# identical to sphero_real_rotated.yaml -- the dataset identity depends on these
+dataset:
+  anchor_start: false
+  action_scale: 1.0
+
+train:
+  n_iters: 2
+  episodes_per_iter: 10
+  epochs_per_iter: 20
+  max_steps: 10
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+eval:
+  every: 1
+  episodes: 5
+  steps: 30
+  final_episodes: 10
+  final_steps: [30]

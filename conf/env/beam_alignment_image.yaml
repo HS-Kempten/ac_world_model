@@ -1,0 +1,15 @@
+# @package _global_
+# ARES-EA beam tuning observed as the 64x64 diagnostic-screen image (the paper's BeamAlignment
+# image task). Same task as env=beam_alignment; only the observation changes. The image shows the
+# beam only (4 dof, peak-normalized), not the magnet settings.
+env:
+  _target_: positioning_wms.envs.beam_alignment.CheetahEnv
+  randomize_incoming: true # random incoming beam = the hidden context W
+  randomize_target: false
+  randomize_start: true
+  observation_mode: image
+  start_spread: 0.25 # half-width of the random start, as a fraction of the actuator range
+  max_steps: 55 # overwritten per phase by train.max_steps / eval.steps
+# AC-WM latent of the beam's dimension (see beam_alignment.yaml). Ignored by the other trainers.
+model:
+  z_dim: 4

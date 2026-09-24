@@ -1,0 +1,9 @@
+# @package _global_
+# GRU over the (state, action) window. With a long look_back it can identify an
+# episode-constant hidden state (cheetah's unobserved incoming beam) from the
+# action/response history, and scales to long windows without the input
+# blowing up the way the MLP's does.
+dynamics:
+  _target_: positioning_wms.world_model.GRUDynamics
+  hidden_dim: 64
+  predict_delta: false

@@ -1,0 +1,91 @@
+# Vanilla world model + planner: RG-WM (planner.optimizer=gradient), S-WM (cem) and MPC-WM
+# (cem with cem_horizon=5). train_vanilla_wm.py.
+defaults:
+  # _self_ FIRST: the values below are defaults an env group may override (an env's budget is
+  # a property of the env). dataset BEFORE env for the same reason. CLI overrides still win.
+  - _self_
+  - dataset: default # only read in offline mode (train.offline=true)
+  - env: beam_alignment
+  - dynamics: mlp
+
+hydra:
+  run:
+    # <random id>_<env>_offline_<n_episodes>_<T>_seed<seed>; the id is also the wandb run id.
+    # The offline tag describes conf/dataset and is only meaningful with train.offline=true.
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/vanilla_wm/${rand_id:}_${hydra:runtime.choices.env}_offline_${dataset.n_episodes}_${dataset.T}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/vanilla_wm/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null # null -> cuda if available, else cpu
+
+world_model:
+  look_back: 4 # length of the (obs, action) window the dynamics sees
+  # true: the window is padded at the episode start (first frame repeated, zero actions), so
+  # the planner acts from the first step. false: windows hold real frames only and the
+  # controller takes look_back-1 random probes before its first plan.
+  pad_window: true
+  latent_dim: 32 # encoder width; image envs only (state envs: latent = state)
+  # false drops the AE decoder and the reconstruction loss; the latent is then shaped by
+  # dynamics + reward alone. Image envs only.
+  with_decoder: true
+  # Image envs only: ae (conv autoencoder trained to reconstruct), keypoint (soft-argmax
+  # keypoints) or spectral (fixed per-block radial power spectrum, an MLP on top, no decoder).
+  image_encoder: ae
+
+train:
+  n_iters: 12
+  episodes_per_iter: 30
+  epochs_per_iter: 30
+  batch_size: 256
+  lr: 1.0e-3
+  # optional per-dim up-weighting of the dynamics loss on state envs (set sigma_dims in the env
+  # config; cheetah's beam sigmas respond far more weakly than the centroids)
+  sigma_dims: []
+  sigma_weight: 4.0
+  max_steps: 55 # steps per data-collection episode (online loop)
+  # true: skip the Dyna loop and train once on the shared OfflineDataset (the same file the
+  # AC-WM trains on) -- the "same data, both world models" comparison.
+  offline: false
+  offline_epochs: 200
+  # What the reward head trains on. "pred": the predicted next latent (what the planner feeds
+  # it). "encoded": the clean encoded z_next, with the pred branch running on FROZEN head
+  # parameters (for image envs, where the dynamics error swamps the reward signal).
+  reward_mode: pred
+  # exploration noise on the planner action in the online loop, decayed linearly over the
+  # iterations; iteration 0 always uses pure random actions
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+planner:
+  # gradient -- Adam through the differentiable model (RG-WM)
+  # cem      -- cross-entropy sampling on the same model (S-WM; MPC-WM with cem_horizon=5)
+  optimizer: gradient
+  # null -> maximize the learned reward head (the method). match_target / maximize_sum are
+  # hand-written ablation objectives on state indices goal_dims (and a target vector).
+  objective: null
+  goal_dims: null
+  target: null
+  cem_horizon: 1
+  cem_samples: 512
+  cem_elites: 64
+  cem_iters: 5
+  cem_init_std: 0.5 # relative to an action box of +-1
+  # Adam steps on the action per env step (gradient only)
+  opt_steps: 40
+  lr: 0.02
+  action_reg: 0.01 # L1 on the action (the mean over action dims), keeps it from running off
+  action_reg_l2: 0.0 # L2 on the action (0 = off)
+  project: true # clamp into the action box after every step (projected GD)
+
+eval:
+  every: 5 # run the eval every N iterations (online loop)
+  episodes: 30
+  steps: 30 # planner steps per eval episode; the same horizon train_ac_wm evaluates with
+  final_episodes: 100 # the final eval reruns at eval.steps with this many episodes
+
+logging:
+  wandb: false
+  project: vanilla_wm
+  group: vanilla_wm
+  run_name: vanilla_wm

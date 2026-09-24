@@ -1,0 +1,16 @@
+# @package _global_
+# Multiplicative movement on the positive quadrant with the reward of the paper's radial
+# example: in the chart log(s / s_W) it is exp(-||z||_inf^2), and the norm that counts
+# action steps is exactly that sup-norm. The premise of the radial ordering term therefore
+# holds here, and env=synth_mult_aniso is the same system where it does not.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: mult
+  observation: lift
+  reward: radial
+  # Three degrees of freedom, not two: at d=2 every arm of the loss ablation solves the
+  # task and the panel shows four identical lines. The third coordinate is one more
+  # direction the encoder has to place without help from the anchors.
+  dim: 3
+  max_steps: 30

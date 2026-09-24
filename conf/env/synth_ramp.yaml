@@ -1,0 +1,15 @@
+# @package _global_
+# The carriage on a ramp carrying a tool, in three dimensions: affine in neither the
+# position nor the action. The reward asks the tool for a fixed clearance above the ramp,
+# which the episode's context displaces, so the target set is a 2-manifold and the system
+# anchored at it has rank 1 with gain (0 0 alpha) -- a full system cannot be anchored there
+# at all. The latent width is the sweep axis; 1 is the true rank.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: ramp
+  observation: lift
+  reward: clearance
+  max_steps: 30
+model:
+  z_dim: 1

@@ -1,0 +1,161 @@
+# AC-WM: the action-coordinate world model (train_ac_wm.py).
+defaults:
+  # dataset and env are independent groups; _self_ comes LAST so this trainer's own train:/eval:
+  # blocks always win over the vanilla_wm-schema train:/eval: blocks some env groups carry.
+  - dataset: default
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  run:
+    # <random id>_<env>_<mode>_<seed data tag>_seed<seed>; the id is also the wandb run id.
+    # mode = "offline" or "online<rounds>x<per_round>"; the tag is "<n_episodes>_<T>" of the
+    # stored file or "rnd<n>_<T>" in the pure online mode.
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/ac_wm/${rand_id:}_${hydra:runtime.choices.env}_${ac_wm_mode:${online.enabled},${online.rounds},${online.episodes_per_round},${online.total_episodes}}_${ac_wm_seed_tag:${online.enabled},${online.random_seed_episodes},${online.T},${dataset.n_episodes},${dataset.T}}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/ac_wm/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+device: null # null = cuda if available, else cpu
+
+model:
+  encoder_hidden: [256, 256, 256]
+  reward_hidden: 64
+  ridge: 1.0e-2
+  # k, the encoder window: h_t = (o_{t-k+1}, a_{t-k+1}, ..., a_{t-1}, o_t). 1 = memoryless.
+  # Observations that are even in the position (optiland's MTF) need k >= 3.
+  history: 1
+  # Per-frame trunk width when history > 1 (not the latent width).
+  frame_features: 32
+  history_hidden: 256
+  # Trunk for image observations: keypoint (soft-argmax), sharpness (strided convs) or
+  # spectral (per-block radial power spectrum). Ignored for vector observations.
+  image_encoder: keypoint
+  # One gain B for the whole batch instead of one per episode (only where B_W is context-independent).
+  shared_b: false
+  # false pins B = I: the encoder produces the latent in action units and the planner needs no
+  # identification phase. Requires z_dim == n_actions.
+  fit_b: true
+  # z_dim is NOT set here: absent = the action dimension (square B). Env groups set it where
+  # the observation has fewer degrees of freedom than there are actuators (beam_alignment: 4).
+  # Override with model.z_dim=... where the env sets it and +model.z_dim=... where it does not.
+
+train:
+  epochs: 800 # the cap when train.patience is set, the fixed schedule otherwise
+  # Early stopping on the held-out fifth of the episodes: stop once the weighted loss has not
+  # improved for `patience` epochs and keep the best weights. null = fixed train.epochs.
+  patience: null
+  batch_size: 32
+  lr: 1.0e-3
+  # "at the target" for L_tgt, on the level exp(objective) (cheetah: weighted beam distance in m)
+  goal_tol: 1.0e-5
+  # Where the at-goal flags come from. "metric": threshold goal_tol on the objective (or on
+  # info["metric"] for envs without one). "terminals": the anchor frame the collector marked
+  # (needs anchor_start=true; use it where the objective has no env-independent scale).
+  # "nearest": the anchor_frames frames of the dataset closest to the target (random data).
+  at_goal_source: metric
+  anchor_frames: 50
+  loss_weights:
+    w_dyn: 1.0
+    w_tgt: 2.0
+    w_rew: 0.1
+    w_var: 1.0
+    w_con: 1.0
+    w_rank: 1.0
+
+# Online mode (online.enabled=true). Hybrid: the first dataset.n_episodes episodes of the stored
+# anchored file seed the buffer, then `rounds` rounds in which the CURRENT model collects with the
+# eval controller (random reset, no teleport) and the buffer grows. Online episodes are never
+# written to the shared dataset store. train.epochs is ignored in this mode.
+online:
+  enabled: false
+  # Real-env budget: total_episodes = dataset.n_episodes (seed) + rounds x episodes_per_round.
+  # episodes_per_round null = derived from total_episodes; set explicitly, it overrides it.
+  total_episodes: 5000
+  episodes_per_round: null
+  rounds: 9
+  # "rounds": collect episodes_per_round, then train a phase, repeat. "interleave": replay-buffer
+  # schedule -- warmup_epochs on the seed episodes, then one controller episode and
+  # updates_per_episode gradient steps per episode, eval every eval_every episodes.
+  schedule: rounds
+  warmup_epochs: 20
+  updates_per_episode: 1
+  eval_every: 500
+  # Training per phase: a fixed number of passes over the current buffer with a cosine schedule
+  # from train.lr (null = split grad_steps_total equally over the rounds+1 phases instead).
+  epochs_per_phase: 240
+  # early_stop=true: constant lr until the weighted loss on the seed hold-out has not improved
+  # for `patience` epochs (at most max_epochs), best weights restored.
+  early_stop: false
+  patience: 20
+  max_epochs: 1000
+  grad_steps_total: 30400
+  warm_frac: null # the seed phase's share of grad_steps_total; null = equal
+  # Per-round eval (same seeds and protocol as eval:); the final eval uses eval.episodes.
+  eval_episodes: 100
+  # Step size of the collector's random probes and, unless plan_clip is set, the bound on its
+  # planned steps. Kept at the collection walk's step size so controller episodes stay in the
+  # seed data's step distribution.
+  a_scale: 0.3
+  plan_clip: null
+  # Gaussian noise on the PLANNED actions, annealed linearly over the rounds.
+  explore_std_start: 0.1
+  explore_std_end: 0.0
+  # "epsilon": with probability explore_eps a planned step is a random step of magnitude a_scale.
+  explore_mode: gaussian
+  explore_eps: 0.1
+  # At-goal tolerance for CONTROLLER frames (seed anchors keep train.goal_tol). 0 = seed anchors
+  # only; null = train.goal_tol, i.e. the controller may earn anchors.
+  anchor_tol: 0
+  # PURE online mode: > 0 opens no dataset file; phase 0 collects that many random-walk episodes
+  # from random resets (T = online.T or dataset.T) and the anchor has to come from frames the
+  # controller brings under the tolerance (anchor_tol must then be > 0 or null). 0 = hybrid.
+  random_seed_episodes: 0
+  T: null
+  # Anchor curriculum: the controller tolerance starts at anchor_tol_start in round 0 and shrinks
+  # geometrically to anchor_tol in the last round; the whole buffer is re-flagged every round.
+  # anchor_min_frames > 0 widens the tolerance to the k-th best frame when fewer pass;
+  # anchor_max_frames > 0 keeps only the closest frames when more pass. Both need schedule=rounds.
+  anchor_tol_start: null
+  anchor_min_frames: 0
+  anchor_max_frames: 0
+  # Geometric rounds: the buffer grows by this factor per round; online.rounds is then derived.
+  round_growth: null
+  # true: a fresh model and optimizer every round (the offline recipe applied to the buffer).
+  reinit_per_round: false
+  # Resume the pure online loop from the online_buffer.npz of an earlier run, keeping its
+  # episodes up to round resume_rounds and redoing the rounds after it.
+  resume_buffer: null
+  resume_rounds: null
+  # Length of the anchor schedule in collected controller episodes; null = the whole budget.
+  anchor_schedule_episodes: null
+  # Bounded buffer: keep only buffer_keep TRAINING episodes after every round (the hold-out is
+  # never evicted); buffer_rank=best keeps the episodes that came closest to the target, newest
+  # the most recent ones. null = keep everything.
+  buffer_keep: null
+  buffer_rank: best
+  # Anchor tolerance as a quantile of the buffer instead of the geometric schedule: after each
+  # round, the level below which that share of the buffer lies (a ratchet, never widened again),
+  # capped by anchor_tol_start. anchor_quantile_of: "episodes" (share of episodes with at least
+  # one anchor frame) or "frames" (share of all measured frames).
+  anchor_quantile: null
+  anchor_quantile_of: episodes
+
+eval:
+  episodes: 100
+  # Random steps before the first planned action. null = exactly what the model needs: k-1 steps
+  # to fill the encoder window plus n_actions transitions to identify a fitted B; none for k=1
+  # with B=I. An integer forces at least that many probes.
+  n_probe: null
+  steps: 30
+  a_scale: 1.0 # full action authority at test time (collection used 0.3)
+  # Bound on the PLANNED step, separate from the probing magnitude; null = a_scale for both.
+  plan_clip: null
+  # Damping eps of the closed-form step a = -(B^T B + eps I)^{-1} B^T z.
+  plan_reg: 1.0e-6
+
+logging:
+  wandb: false
+  project: ac_wm
+  group: ac_wm
+  run_name: ac_wm

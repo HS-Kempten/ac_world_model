@@ -1,0 +1,30 @@
+# @package _global_
+# The canonical system: s' = s + V_W a on the plane, two actuators, a single-point target,
+# read through the noised nonlinear lift of the target-relative position. A full
+# action-coordinate system exists and is known in closed form, so this is the control
+# against which every violated-assumption cell is read. It is also the system of the
+# history sweep: the offset is readable from one frame (k_fit = 1) while the gain is not
+# (k_pin = d + 1 = 3).
+#
+# The trainer's train:/eval: blocks win over this group (_self_ comes last in
+# conf/ac_wm.yaml), so the two settings these systems need go on the command line:
+#   train.at_goal_source=terminals  -- the collector marks the anchor; the reward level has
+#                                      no env-independent scale to threshold instead
+#   train.patience=20               -- early stopping; 800 fixed epochs over-train a 6-d
+#                                      observation
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: linear
+  # A general invertible gain, not a rotation: a rotation of the plane is fixed by its
+  # action on one vector, so a window holding one action already reveals it and the horizon
+  # at which the pinned family becomes realizable drops from d+1 to 2. Example ex:fitb, which
+  # this system instantiates, assumes the general case.
+  gain: general
+  observation: lift
+  reward: quad
+  dim: 2
+  # Condition number of the gain V_W. 1 is a rotation, so every direction of the action box
+  # moves the position equally far; larger values are the regime in which the damping of the
+  # closed-form step becomes visible. Part of the dataset identity.
+  cond: 1.0
+  max_steps: 30

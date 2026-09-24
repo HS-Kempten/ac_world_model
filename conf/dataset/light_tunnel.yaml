@@ -1,0 +1,18 @@
+# @package _global_
+# Anchored walks on the real light tunnel, sized by chamber time: an episode costs ~14 + 1.1*T s
+# (reset with exposure calibration, anchor frame, T measured steps), so this file is ~90 min.
+# action_scale 0.5 was set from a pilot: at 0.2 the walk never left the region where R > 0.6.
+# n_workers MUST stay 1: the chamber allows one Remote Lab session at a time.
+dataset:
+  _target_: positioning_wms.data.OfflineDataset
+  n_episodes: 150
+  T: 20
+  seed: 0
+  look_back: 4
+  action_scale: 0.5
+  anchor_start: true
+  drift: 0.5
+  segment: 5
+  n_workers: 1
+  level_rewards: null
+  reward_clip: null # the reward lives in [0, 1]; nothing to clip

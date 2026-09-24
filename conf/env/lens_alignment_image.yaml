@@ -1,0 +1,25 @@
+# @package _global_
+# Optiland lens alignment observed as the rendered sensor image ((1, H, W) uint8): the Siemens
+# star seen through the current lens at the current pose. Same task as env=lens_alignment; only the
+# observation changes. Use with dataset=lens_alignment_image and, for train_ac_wm,
+# train.at_goal_source=terminals (see optiland.yaml).
+env:
+  _target_: positioning_wms.envs.lens_alignment.OptilandEnv
+  observation_mode: image
+  randomize_start: true
+  max_steps: 50
+
+dataset:
+  anchor_start: true
+
+train:
+  n_iters: 6
+  episodes_per_iter: 8
+  max_steps: 50
+
+eval:
+  every: 2
+  episodes: 5
+  steps: 50
+  final_episodes: 10
+  final_steps: [50]

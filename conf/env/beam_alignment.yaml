@@ -1,0 +1,16 @@
+# @package _global_
+# ARES-EA beam tuning observed as the bare 4-d beam vector, all five magnets as actions
+# (the paper's BeamAlignment vector task). Reward and metric as in env=beam_alignment.
+env:
+  _target_: positioning_wms.envs.beam_alignment.CheetahEnv
+  randomize_incoming: true # random incoming beam = the hidden context W
+  randomize_target: false
+  randomize_start: true
+  observation_mode: beam_only
+  start_spread: 0.25 # half-width of the random start, as a fraction of the actuator range
+  max_steps: 55 # overwritten per phase by train.max_steps / eval.steps
+# AC-WM latent of the beam's dimension, not the action's: 5 magnets steer 4 beam parameters,
+# so B is 4x5 and the planner takes the minimum-norm action on the line of magnet settings
+# that reach the target. Ignored by the other trainers.
+model:
+  z_dim: 4

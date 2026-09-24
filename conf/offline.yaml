@@ -1,0 +1,82 @@
+# Offline-RL baselines from d3rlpy on the shared datasets (train_offline.py):
+# algo=iql (IQL), td3bc (TD3+BC), cql (CQL), bc (behaviour cloning).
+defaults:
+  - dataset: default
+  - env: beam_alignment
+  - _self_
+
+hydra:
+  job:
+    chdir: true # outputs to the run dir
+  run:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/offline/${rand_id:}_${hydra:runtime.choices.env}_${algo}_k${model.history}_${dataset.n_episodes}_${dataset.T}_a${dataset.action_scale}_seed${seed}
+  sweep:
+    dir: ${oc.env:WORKING_DIR,outputs}/positioning_wms/offline/multirun/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+seed: 0
+# Refuse to start on CPU when CUDA is expected; set true for CPU smoke tests.
+allow_cpu: false
+
+algo: cql
+
+# Actor/critic/value MLP widths (d3rlpy's default, the papers' 256x2); on images the same MLP
+# sits on top of the image trunk (model.image_encoder).
+hidden_units: [256, 256]
+# Discount. The paper's runs use gamma=0.5: a collected episode is T=10 steps and the evaluation
+# 30-50, so 0.99 (effective horizon 100 steps) is far beyond anything the data shows.
+gamma: 0.99
+
+# Reward preprocessing: null = raw, "standard" = z-score over the dataset, a number = multiplier.
+reward_scaler: null
+
+# IQL (Kostrikov et al. 2022): d3rlpy defaults = the paper's D4RL locomotion values.
+iql:
+  expectile: 0.7
+  weight_temp: 3.0
+  max_weight: 100.0
+  actor_lr: 3.0e-4
+  critic_lr: 3.0e-4
+
+# TD3+BC (Fujimoto & Gu 2021): alpha weights the Q term against the BC term.
+td3bc:
+  alpha: 2.5
+  target_smoothing_sigma: 0.2
+  target_smoothing_clip: 0.5
+  update_actor_interval: 2
+  normalize_observations: true
+  actor_lr: 3.0e-4
+  critic_lr: 3.0e-4
+
+model:
+  # Observation window of the policy (the AC-WM encoder's k): the last k observations and the
+  # k-1 actions between them, padded at the episode start. 1 = plain Markov policy.
+  history: 1
+  # Trunk for image observations: keypoint = the soft-argmax keypoints AC-WM uses on the same
+  # envs; pixel = d3rlpy's Nature-DQN conv. Ignored for vector observations.
+  image_encoder: keypoint
+batch_size: 256
+# Gradient steps (the cap when the plateau stop below is on).
+n_steps: 200000
+n_steps_per_epoch: 10000
+
+# Plateau stop: end once the running median (over `window` epochs) of the in-training evaluation
+# has not improved by min_rel_improve for `patience` epochs, not before min_steps; max_minutes
+# ends a run on the wall clock. patience/max_minutes null = the fixed budget n_steps.
+stop:
+  patience: null
+  min_steps: 0
+  min_rel_improve: 0.1
+  window: 5
+  max_minutes: null
+
+eval:
+  steps: 30
+  episodes: 100 # final protocol (seeded episodes)
+  curve_episodes: 10 # short measurement after every epoch, for the curve in progress.json
+  # random probes at the start of every evaluated episode (magnitude a_scale), the protocol
+  # AC-WM is evaluated under; a window of k>1 needs k-1 of them to see the hidden context
+  n_probe: 0
+  a_scale: 1.0
+
+logging:
+  run_name: offline

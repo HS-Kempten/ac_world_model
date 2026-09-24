@@ -1,0 +1,46 @@
+# @package _global_
+# The PHYSICAL Sphero BOLT+, env=sphero's hardware twin. The 640x480 camera frame is downscaled
+# to the simulator's 150x200 and r/r_optimal reported in that frame, so reward, metric, goal
+# radius and goal_tol keep their simulation values.
+#
+# Needs the rlive-world server (same repository as the rlive packages) running and holding the
+# camera and the robot; env.base_url=http://<host>:8000 points the client elsewhere.
+env:
+  _target_: positioning_wms.envs.sphero_real.AbsoluteRealBoltEnv
+  # px per unit action. Measure it on the bench (fit displacement ~ M @ action over a circle of
+  # directions) before collecting: it is the scale of B and part of dataset_key.
+  speed_factor: 0.0292
+  # Arena box in NATIVE 640x480 px, [x0, y0, x1, y1]; goals are drawn inside it. null = whole frame.
+  goal_box: null
+  # false defers the BLE handshake to the first reset(), so an offline run on stored data builds
+  # the env without the robot; combine with eval.episodes=0 to skip the evaluation.
+  attach: true
+
+world_model:
+  latent_dim: 32
+  image_encoder: keypoint # see sphero.yaml; ignored by train_ac_wm
+
+# move_to_optimum() declares the ball's CURRENT position optimal (moving the goal to the ball);
+# the per-reset scatter moves supply the across-episode anchor diversity. For train_ac_wm pass
+# train.goal_tol=1.0 for BOTH regimes: this env defines compute_objective, so goal_tol is in
+# objective units and 1.0 is exactly the goal-radius boundary (NOT the simulator's 15 px).
+dataset:
+  anchor_start: false
+  checkpoint_every: 1 # one episode is ~1 min of robot time; save after every one
+  action_scale: 1.0
+
+# Small budgets: a step is ~4 s of robot time.
+train:
+  n_iters: 2
+  episodes_per_iter: 10
+  epochs_per_iter: 20
+  max_steps: 10
+  explore_std_start: 0.3
+  explore_std_end: 0.05
+
+eval:
+  every: 1
+  episodes: 5
+  steps: 30
+  final_episodes: 10
+  final_steps: [30]

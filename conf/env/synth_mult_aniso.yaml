@@ -1,0 +1,17 @@
+# @package _global_
+# env=synth_mult_radial with the reward exp(-||Q log(s/s_W)||_2^2), Q = diag(1, 8): still
+# maximal exactly at the target and still strictly decreasing, but its level sets are
+# ellipses where the reachable set of one action step is a box, so it is not radial in
+# this system's own norm.
+# Same CLI overrides as env=synth_linear2.
+env:
+  _target_: positioning_wms.envs.synthetic.SyntheticEnv
+  dynamics: mult
+  observation: lift
+  reward: aniso
+  aniso: 8.0
+  # Three degrees of freedom, not two: at d=2 every arm of the loss ablation solves the
+  # task and the panel shows four identical lines. The third coordinate is one more
+  # direction the encoder has to place without help from the anchors.
+  dim: 3
+  max_steps: 30
